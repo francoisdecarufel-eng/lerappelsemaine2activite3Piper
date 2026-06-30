@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Rappel : Comprendre et Raconter</title>
+    
+    <!-- Google Fonts pour un look scolaire et professionnel -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS pour le style (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- SortableJS pour le glisser-déposer de la ligne du temps (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
+    <!-- Configuration de Tailwind pour les couleurs de l'interface -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Quicksand', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            blue: '#3b82f6',
+                            lightBlue: '#dbeafe',
+                            pink: '#ec4899',
+                            yellow: '#f59e0b',
+                            green: '#10b981',
+                            purple: '#8b5cf6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Styles personnalisés pour le lecteur interactif */
+        .sentence {
+            transition: background-color 0.2s ease, border-radius 0.2s;
+            padding: 2px 4px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .sentence:hover {
+            background-color: #fef08a; /* Surlignage léger au survol */
+        }
+        .sentence.active {
+            background-color: #fde047; /* Jaune vif pendant la lecture */
+            font-weight: 600;
+        }
+
+        /* Ligne du temps styles */
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 24px;
+            width: 4px;
+            background-color: #cbd5e1;
+            z-index: 0;
+            border-radius: 2px;
+        }
+        .timeline-item {
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* Cache les onglets inactifs */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .btn-press {
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn-press:active {
+            transform: translateY(2px);
+            box-shadow: none !important;
+        }
+        
+        /* Feedback modale */
+        #feedback-modal {
+            display: none;
+        }
+        #feedback-modal.show {
+            display: flex;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-brand-lightBlue text-gray-800 font-sans min-h-screen pb-10">
+
+    <!-- En-tête de l'activité -->
+    <header class="bg-white shadow-md border-b-4 border-brand-blue pt-6 pb-4 px-4 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-blue text-white p-3 rounded-full shadow-lg">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-bold text-brand-blue tracking-tight">Mission Rappel</h1>
+            </div>
+            
+            <!-- Navigation des onglets -->
+            <nav class="flex gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 hide-scrollbar">
+                <button onclick="switchTab('tab-theorie')" id="btn-tab-theorie" class="tab-btn active px-5 py-2.5 rounded-full font-bold text-sm md:text-base whitespace-nowrap bg-brand-blue text-white shadow-md btn-press">
+                    🧠 1. Comprendre
+                </button>
+                <button onclick="switchTab('tab-cochons')" id="btn-tab-cochons" class="tab-btn px-5 py-2.5 rounded-full font-bold text-sm md:text-base whitespace-nowrap bg-white text-gray-600 hover:bg-gray-50 shadow btn-press">
+                    🐷 2. Modèle Cochons
+                </button>
+                <button onclick="switchTab('tab-piper')" id="btn-tab-piper" class="tab-btn px-5 py-2.5 rounded-full font-bold text-sm md:text-base whitespace-nowrap bg-white text-gray-600 hover:bg-gray-50 shadow btn-press">
+                    🐦 3. Modèle Piper
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Contenu Principal -->
+    <main class="max-w-5xl mx-auto mt-8 px-4">
+
+        <!-- ============================================== -->
+        <!-- ONGLET 1 : LA THÉORIE (COMPRENDRE)             -->
+        <!-- ============================================== -->
+        <section id="tab-theorie" class="tab-content active">
+            
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden mb-8 border-2 border-brand-purple">
+                <div class="bg-brand-purple text-white p-6 text-center">
+                    <h2 class="text-3xl font-bold mb-2">🎯 Qu'est-ce qu'un bon rappel ?</h2>
+                    <p class="text-lg opacity-90">Apprends la stratégie secrète des champions de lecture !</p>
+                </div>
+                
+                <div class="p-8">
+                    <div class="flex items-start gap-6 bg-purple-50 p-6 rounded-2xl mb-8">
+                        <div class="text-5xl">💡</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-brand-purple mb-2">La règle d'or :</h3>
+                            <p class="text-lg text-gray-700 leading-relaxed">
+                                Un rappel, <strong>ce n'est pas</strong> raconter tous les petits détails de l'histoire. On raconte seulement les <strong>événements importants</strong> et on s'assure de les placer <strong>dans le bon ordre</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <h3 class="text-2xl font-bold text-center mb-6 text-gray-800">🏗️ La structure parfaite d'un rappel</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-5 rounded-r-xl shadow-sm hover:shadow-md transition">
+                            <h4 class="font-bold text-blue-700 text-lg flex items-center gap-2"><span class="bg-blue-200 p-1.5 rounded-full">1</span> Situation de départ</h4>
+                            <p class="text-sm mt-2 text-gray-600">Qui est le personnage principal ? Où et quand se déroule l'histoire ?</p>
+                        </div>
+                        <div class="bg-red-50 border-l-4 border-red-500 p-5 rounded-r-xl shadow-sm hover:shadow-md transition">
+                            <h4 class="font-bold text-red-700 text-lg flex items-center gap-2"><span class="bg-red-200 p-1.5 rounded-full">2</span> Le Problème</h4>
+                            <p class="text-sm mt-2 text-gray-600">Quel problème ou quel défi le personnage rencontre-t-il ?</p>
+                        </div>
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-5 rounded-r-xl shadow-sm hover:shadow-md transition">
+                            <h4 class="font-bold text-yellow-700 text-lg flex items-center gap-2"><span class="bg-yellow-200 p-1.5 rounded-full">3</span> Les Péripéties</h4>
+                            <p class="text-sm mt-2 text-gray-600">Quels sont les événements importants ? Que fait-il pour essayer de régler son problème ?</p>
+                        </div>
+                        <div class="bg-green-50 border-l-4 border-green-500 p-5 rounded-r-xl shadow-sm hover:shadow-md transition">
+                            <h4 class="font-bold text-green-700 text-lg flex items-center gap-2"><span class="bg-green-200 p-1.5 rounded-full">4</span> La Solution / Fin</h4>
+                            <p class="text-sm mt-2 text-gray-600">Comment se termine l'histoire ? Le problème est-il réglé ?</p>
+                        </div>
+                    </div>
+
+                    <!-- Astuce de pro ajoutée -->
+                    <div class="mt-8 flex items-start gap-4 md:gap-6 bg-orange-50 border-2 border-orange-200 p-6 rounded-2xl shadow-sm">
+                        <div class="text-4xl md:text-5xl">🤫</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-orange-600 mb-2">Astuce de pro : Un oubli, ça arrive !</h3>
+                            <p class="text-base md:text-lg text-gray-700 leading-relaxed">
+                                Si tu réalises que tu as oublié un élément important pendant ton rappel, <strong>pas de panique !</strong> Tu as tout à fait le droit de faire une pause et de revenir en arrière. Tu peux simplement dire : <br>
+                                <em class="text-orange-800 font-medium">« Ah oui, j'ai oublié de préciser que... »</em> pour ajouter l'information manquante avant de continuer ton résumé !
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quiz Interactif -->
+            <div class="bg-white rounded-3xl shadow-xl p-8 border-2 border-brand-yellow">
+                <h3 class="text-2xl font-bold text-center mb-6 flex justify-center items-center gap-2">
+                    🕹️ Mini-Mission : Vrai ou Faux ?
+                </h3>
+                <div class="space-y-4 max-w-2xl mx-auto" id="quiz-container">
+                    <!-- Question 1 -->
+                    <div class="quiz-q bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <p class="font-bold text-lg mb-3">1. Dans un rappel, je dois dire de quelle couleur étaient les chaussettes du personnage principal.</p>
+                        <div class="flex gap-4">
+                            <button onclick="checkQuiz(this, false, 'C\'est faux ! La couleur des chaussettes est un petit détail sans importance pour comprendre l\'histoire.')" class="flex-1 bg-white border-2 border-gray-300 hover:border-brand-blue py-2 rounded-lg font-bold text-gray-700 transition">Vrai</button>
+                            <button onclick="checkQuiz(this, true, 'Bravo ! C\'est un détail inutile. On garde seulement l\'important !')" class="flex-1 bg-white border-2 border-gray-300 hover:border-brand-blue py-2 rounded-lg font-bold text-gray-700 transition">Faux</button>
+                        </div>
+                        <div class="feedback mt-3 hidden text-sm font-bold p-3 rounded-lg"></div>
+                    </div>
+                    <!-- Question 2 -->
+                    <div class="quiz-q bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <p class="font-bold text-lg mb-3">2. L'ordre des événements n'est pas important quand on raconte une histoire.</p>
+                        <div class="flex gap-4">
+                            <button onclick="checkQuiz(this, false, 'Attention, c\'est faux ! L\'ordre chronologique est essentiel pour qu\'on te comprenne.')" class="flex-1 bg-white border-2 border-gray-300 hover:border-brand-blue py-2 rounded-lg font-bold text-gray-700 transition">Vrai</button>
+                            <button onclick="checkQuiz(this, true, 'Exact ! Mettre les événements dans le bon ordre (Ligne du temps) est le secret d\'un bon rappel.')" class="flex-1 bg-white border-2 border-gray-300 hover:border-brand-blue py-2 rounded-lg font-bold text-gray-700 transition">Faux</button>
+                        </div>
+                        <div class="feedback mt-3 hidden text-sm font-bold p-3 rounded-lg"></div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- ============================================== -->
+        <!-- ONGLET 2 : LES TROIS PETITS COCHONS            -->
+        <!-- ============================================== -->
+        <section id="tab-cochons" class="tab-content">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Colonne de Gauche : Le texte et l'audio -->
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden border-2 border-pink-200 flex flex-col">
+                    <div class="bg-pink-100 p-5 border-b border-pink-200 flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-pink-700 flex items-center gap-2">🐷 Modèle : Les 3 cochons</h2>
+                    </div>
+                    
+                    <!-- Contrôles Audio (TTS) -->
+                    <div class="bg-gray-50 p-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex gap-2">
+                            <button onclick="ttsManager.play('cochons')" class="btn-press bg-green-500 hover:bg-green-600 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Lire à voix haute">
+                                <svg class="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                            </button>
+                            <button onclick="ttsManager.pause()" class="btn-press bg-yellow-400 hover:bg-yellow-500 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Pause">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                            </button>
+                            <button onclick="ttsManager.stop()" class="btn-press bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Arrêter">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"></path></svg>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
+                            <span class="text-sm font-bold text-gray-500">Vitesse :</span>
+                            <input type="range" id="speed-cochons" min="0.5" max="1.5" step="0.1" value="0.9" class="w-24 accent-brand-blue" onchange="ttsManager.updateSpeed(this.value)">
+                        </div>
+                        <!-- Indicateur de voix active pour rassurer l'utilisateur -->
+                        <div id="voice-indicator-cochons" class="text-xs text-gray-400 italic">Recherche de la meilleure voix...</div>
+                        <div class="w-full text-xs text-brand-purple mt-1 md:text-right font-medium">💡 Astuce : Ouvre cette page dans <b>Microsoft Edge</b> pour avoir la meilleure voix de conteur.</div>
+                    </div>
+                    
+                    <!-- Conteneur du texte -->
+                    <div class="p-6 flex-grow bg-white">
+                        <p class="text-sm text-brand-pink font-bold mb-4 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                            Astuce : Clique sur une phrase pour que je te la lise !
+                        </p>
+                        <!-- Le JS viendra injecter les balises <span> ici -->
+                        <div id="texte-cochons" class="text-xl text-gray-800 leading-loose">
+                            <!-- Texte source injecté via JS pour gestion des spans -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Colonne de Droite : Ligne du temps -->
+                <div class="bg-white rounded-3xl shadow-xl p-6 border-2 border-blue-200 flex flex-col">
+                    <h3 class="text-2xl font-bold text-blue-700 mb-2 flex items-center gap-2">⏱️ Ligne du temps</h3>
+                    <p class="text-gray-600 mb-6 font-medium">Glisse les événements pour les remettre dans le bon ordre de l'histoire.</p>
+                    
+                    <div class="relative timeline-container flex-grow pl-6">
+                        <ul id="sortable-cochons" class="space-y-4">
+                            <!-- Éléments mélangés via JS ou statiques -->
+                            <li data-id="2" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-blue hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Le loup détruit la maison de paille et celle de bois.</span>
+                            </li>
+                            <li data-id="4" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-blue hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Le loup essaie d'entrer par la cheminée, mais tombe dans l'eau bouillante.</span>
+                            </li>
+                            <li data-id="1" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-blue hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Les trois petits cochons quittent leur maman pour construire leur maison.</span>
+                            </li>
+                            <li data-id="5" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-blue hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Le loup s'enfuit et les cochons sont enfin en sécurité.</span>
+                            </li>
+                            <li data-id="3" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-blue hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Les deux cochons apeurés se réfugient dans la maison de briques.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <button onclick="verifierTimeline('sortable-cochons', ['1','2','3','4','5'])" class="mt-6 w-full py-4 bg-brand-blue hover:bg-blue-600 text-white text-xl font-bold rounded-2xl shadow-[0_4px_0_0_#2563eb] active:shadow-none active:translate-y-1 transition-all">
+                        Vérifier mon ordre ! ✅
+                    </button>
+                </div>
+            </div>
+            
+        </section>
+
+
+        <!-- ============================================== -->
+        <!-- ONGLET 3 : LE BÉCASSEAU PIPER                  -->
+        <!-- ============================================== -->
+        <section id="tab-piper" class="tab-content">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Colonne de Gauche : Le texte et l'audio -->
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden border-2 border-blue-200 flex flex-col">
+                    <div class="bg-blue-100 p-5 border-b border-blue-200 flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-blue-700 flex items-center gap-2">🐦 Modèle : Piper</h2>
+                    </div>
+                    
+                    <!-- Contrôles Audio (TTS) -->
+                    <div class="bg-gray-50 p-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex gap-2">
+                            <button onclick="ttsManager.play('piper')" class="btn-press bg-green-500 hover:bg-green-600 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Lire à voix haute">
+                                <svg class="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                            </button>
+                            <button onclick="ttsManager.pause()" class="btn-press bg-yellow-400 hover:bg-yellow-500 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Pause">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                            </button>
+                            <button onclick="ttsManager.stop()" class="btn-press bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-md flex items-center justify-center w-12 h-12" title="Arrêter">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"></path></svg>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
+                            <span class="text-sm font-bold text-gray-500">Vitesse :</span>
+                            <input type="range" id="speed-piper" min="0.5" max="1.5" step="0.1" value="0.9" class="w-24 accent-brand-blue" onchange="ttsManager.updateSpeed(this.value)">
+                        </div>
+                        <!-- Indicateur de voix active -->
+                        <div id="voice-indicator-piper" class="text-xs text-gray-400 italic">Recherche de la meilleure voix...</div>
+                        <div class="w-full text-xs text-brand-purple mt-1 md:text-right font-medium">💡 Astuce : Ouvre cette page dans <b>Microsoft Edge</b> pour avoir la meilleure voix de conteur.</div>
+                    </div>
+                    
+                    <!-- Conteneur du texte -->
+                    <div class="p-6 flex-grow bg-white">
+                        <p class="text-sm text-brand-blue font-bold mb-4 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                            Astuce : Clique sur une phrase pour que je te la lise !
+                        </p>
+                        <!-- Le JS viendra injecter les balises <span> ici -->
+                        <div id="texte-piper" class="text-xl text-gray-800 leading-loose">
+                            <!-- Texte source injecté via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Colonne de Droite : Ligne du temps -->
+                <div class="bg-white rounded-3xl shadow-xl p-6 border-2 border-brand-yellow flex flex-col">
+                    <h3 class="text-2xl font-bold text-yellow-600 mb-2 flex items-center gap-2">⏱️ Ligne du temps</h3>
+                    <p class="text-gray-600 mb-6 font-medium">Glisse les événements pour les remettre dans le bon ordre.</p>
+                    
+                    <div class="relative timeline-container flex-grow pl-6">
+                        <ul id="sortable-piper" class="space-y-4">
+                            <!-- Éléments mélangés via JS ou statiques -->
+                            <li data-id="3" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-yellow hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Piper observe un bernard-l'ermite et découvre qu'il peut regarder sous l'eau.</span>
+                            </li>
+                            <li data-id="1" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-yellow hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">La maman de Piper l'encourage à aller chercher sa nourriture.</span>
+                            </li>
+                            <li data-id="5" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-yellow hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Piper n'a plus peur de la mer et devient autonome.</span>
+                            </li>
+                            <li data-id="2" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-yellow hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">Une grosse vague surprend Piper, qui a très peur et n'ose plus s'approcher de l'eau.</span>
+                            </li>
+                            <li data-id="4" class="timeline-item bg-white border-2 border-gray-200 p-4 rounded-2xl shadow-sm cursor-grab flex items-center gap-4 hover:border-brand-yellow hover:shadow-md transition">
+                                <div class="bg-gray-100 text-gray-400 p-2 rounded-lg cursor-grab">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                </div>
+                                <span class="font-medium text-lg">En faisant comme le bernard-l'ermite, il réussit à trouver beaucoup de nourriture.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <button onclick="verifierTimeline('sortable-piper', ['1','2','3','4','5'])" class="mt-6 w-full py-4 bg-brand-yellow hover:bg-yellow-500 text-white text-xl font-bold rounded-2xl shadow-[0_4px_0_0_#d97706] active:shadow-none active:translate-y-1 transition-all">
+                        Vérifier mon ordre ! ✅
+                    </button>
+                </div>
+            </div>
+            
+        </section>
+
+    </main>
+
+    <!-- Modale de feedback (Bravo / Oups) -->
+    <div id="feedback-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform transition-transform scale-100">
+            <div id="modal-icon" class="text-6xl mb-4">🌟</div>
+            <h3 id="modal-title" class="text-2xl font-bold mb-2">Bravo !</h3>
+            <p id="modal-text" class="text-gray-600 mb-6">Tu as réussi la mission !</p>
+            <button onclick="closeModal()" class="w-full py-3 bg-brand-blue text-white rounded-xl font-bold hover:bg-blue-600 transition">Continuer</button>
+        </div>
+    </div>
+
+    <!-- SCRIPT PRINCIPAL -->
+    <script>
+        // ==========================================
+        // 1. GESTION DES ONGLETS
+        // ==========================================
+        function switchTab(tabId) {
+            // Arrêter l'audio s'il y a un changement d'onglet
+            ttsManager.stop();
+
+            // Cacher tous les contenus
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            // Retirer le style actif de tous les boutons
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('bg-brand-blue', 'text-white');
+                el.classList.add('bg-white', 'text-gray-600');
+            });
+            
+            // Activer le contenu ciblé
+            document.getElementById(tabId).classList.add('active');
+            
+            // Activer le bouton ciblé
+            const btn = document.getElementById('btn-' + tabId);
+            btn.classList.remove('bg-white', 'text-gray-600');
+            btn.classList.add('bg-brand-blue', 'text-white');
+        }
+
+        // ==========================================
+        // 2. GESTION DU QUIZ (THÉORIE)
+        // ==========================================
+        function checkQuiz(btnElement, isCorrect, message) {
+            const container = btnElement.closest('.quiz-q');
+            const feedbackEl = container.querySelector('.feedback');
+            const buttons = container.querySelectorAll('button');
+            
+            // Désactiver les boutons après le choix
+            buttons.forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-50', 'cursor-not-allowed');
+                b.classList.remove('hover:border-brand-blue');
+            });
+
+            feedbackEl.classList.remove('hidden');
+            feedbackEl.textContent = message;
+
+            if (isCorrect) {
+                btnElement.classList.add('bg-green-100', 'border-green-500', 'text-green-800');
+                btnElement.classList.remove('opacity-50');
+                feedbackEl.classList.add('bg-green-100', 'text-green-800');
+            } else {
+                btnElement.classList.add('bg-red-100', 'border-red-500', 'text-red-800');
+                btnElement.classList.remove('opacity-50');
+                feedbackEl.classList.add('bg-red-100', 'text-red-800');
+            }
+        }
+
+        // ==========================================
+        // 3. TEXTES SOURCES ET LECTEUR AUDIO (WEB SPEECH API)
+        // ==========================================
+        
+        const sourceTexts = {
+            cochons: "L'histoire se passe autrefois, dans la campagne. Les personnages principaux sont les trois petits cochons. Au début, ils quittent leur maman pour construire chacun leur propre maison. Le problème commence quand un grand méchant loup veut les manger. Le premier petit cochon construit une maison de paille et le loup la détruit. Le deuxième construit une maison de bois et le loup la détruit aussi. Les deux cochons vont alors se réfugier chez leur frère qui a construit une maison de briques. Le loup essaie de faire tomber cette maison, mais il n'y arrive pas. Il essaie ensuite d'entrer par la cheminée, mais les cochons avaient préparé un chaudron d'eau bouillante. À la fin, le loup s'enfuit et les trois petits cochons sont en sécurité dans la maison de briques. Ils comprennent qu'il est important de travailler sérieusement et de bien se préparer.",
+            
+            piper: "L'histoire se passe de nos jours, sur une plage au bord de la mer. Le personnage principal est Piper, un jeune bécasseau qui vit avec sa maman. Au début, sa maman l'encourage à aller chercher sa nourriture tout seul. Mais une grosse vague le surprend et lui fait très peur. Après cela, Piper n'ose plus s'approcher de l'eau. Un jour, il observe un petit bernard-l'ermite qui n'a pas peur des vagues. En le regardant, Piper découvre qu'il peut regarder sous l'eau au lieu de la craindre. Il décide alors de réessayer. Grâce à ce qu'il a appris, il réussit à trouver beaucoup de nourriture malgré les vagues. À la fin, Piper n'a plus peur de la mer. Il est fier de lui, il a gagné confiance en lui et il est devenu plus autonome."
+        };
+
+        class TTSManager {
+            constructor() {
+                this.synth = window.speechSynthesis;
+                this.sentences = { cochons: [], piper: [] };
+                this.currentSection = null;
+                this.currentIndex = 0;
+                this.isPlaying = false;
+                this.isPaused = false;
+                this.speed = 0.9;
+                this.bestVoice = null;
+                this.currentUtterance = null; // Empêche le navigateur de supprimer l'objet en cours (Bug Chrome)
+                
+                // Charger les voix immédiatement
+                this.loadVoices();
+
+                // Certains navigateurs chargent les voix de manière asynchrone
+                if (this.synth.onvoiceschanged !== undefined) {
+                    this.synth.onvoiceschanged = () => this.loadVoices();
+                }
+            }
+
+            // Sélectionne la meilleure voix française (locale/naturelle)
+            getBestFrenchVoice() {
+                const voices = this.synth.getVoices();
+                
+                // 1. Priorité absolue : Voix "Neural", "Natural" ou "Online" (Les voix cloud d'Edge ou Safari sont de niveau conteur professionnel)
+                let voice = voices.find(v => v.lang.startsWith('fr') && (
+                    v.name.includes('Natural') || 
+                    v.name.includes('Neural') || 
+                    v.name.includes('Online')
+                ));
+                if (voice) return voice;
+
+                // 2. Google Voices (Chrome) - Voix de très bonne qualité
+                voice = voices.find(v => v.lang.startsWith('fr') && v.name.includes('Google'));
+                if (voice) return voice;
+
+                // 3. Apple/Mac Premium voices
+                voice = voices.find(v => v.lang.startsWith('fr') && v.name.includes('Premium'));
+                if (voice) return voice;
+
+                // 4. Repli : Français Canadien standard
+                voice = voices.find(v => v.lang.startsWith('fr-CA'));
+                if (voice) return voice;
+
+                // 5. Repli final : N'importe quelle voix française détectée
+                voice = voices.find(v => v.lang.startsWith('fr'));
+                return voice || null;
+            }
+
+            loadVoices() {
+                this.bestVoice = this.getBestFrenchVoice();
+                this.updateVoiceIndicators();
+            }
+
+            updateVoiceIndicators() {
+                let label = "🎙️ Voix système standard";
+                if (this.bestVoice) {
+                    if (this.bestVoice.name.includes('Natural') || this.bestVoice.name.includes('Neural') || this.bestVoice.name.includes('Google') || this.bestVoice.name.includes('Premium')) {
+                        label = `🎙️ Voix Premium (Conteur) : ${this.bestVoice.name}`;
+                    } else {
+                        label = `🎙️ Voix : ${this.bestVoice.name}`;
+                    }
+                }
+                ['cochons', 'piper'].forEach(sec => {
+                    const el = document.getElementById(`voice-indicator-${sec}`);
+                    if (el) el.textContent = label;
+                });
+            }
+
+            // Découper le texte en phrases et injecter les SPANs HTML
+            initText(sectionId, text) {
+                let rawSentences = text.match(/[^.?!]+[.?!]+[\s]*/g);
+                if (!rawSentences) rawSentences = [text];
+                
+                this.sentences[sectionId] = rawSentences.map(s => s.trim()).filter(s => s.length > 0);
+                
+                const container = document.getElementById(`texte-${sectionId}`);
+                container.innerHTML = ''; 
+                
+                this.sentences[sectionId].forEach((sentence, index) => {
+                    const span = document.createElement('span');
+                    span.className = 'sentence';
+                    span.id = `sentence-${sectionId}-${index}`;
+                    span.textContent = sentence + ' ';
+                    
+                    // Événement Clic : Lire à partir de cette phrase
+                    span.onclick = () => {
+                        this.stop();
+                        this.play(sectionId, index);
+                    };
+                    
+                    container.appendChild(span);
+                });
+            }
+
+            // Mettre à jour la vitesse globalement
+            updateSpeed(val) {
+                this.speed = parseFloat(val);
+                if (this.isPlaying && !this.isPaused && this.currentSection) {
+                    const idx = this.currentIndex;
+                    const sec = this.currentSection;
+                    this.stop();
+                    setTimeout(() => this.play(sec, idx), 100);
+                }
+            }
+
+            // Lancer la lecture (ou reprendre)
+            play(sectionId, startIndex = 0) {
+                if (this.isPaused && this.currentSection === sectionId) {
+                    this.synth.resume();
+                    this.isPaused = false;
+                    this.isPlaying = true;
+                    return;
+                }
+
+                this.stop(); 
+                
+                // Léger délai pour éviter le bug où Chrome annule le nouveau Speak si on vient de faire un Cancel
+                setTimeout(() => {
+                    this.currentSection = sectionId;
+                    this.currentIndex = startIndex;
+                    this.isPlaying = true;
+                    this.isPaused = false;
+
+                    this.speakNext();
+                }, 50);
+            }
+
+            // Jouer la phrase actuelle et préparer la suivante dans la file
+            speakNext() {
+                if (!this.isPlaying) return;
+                
+                const section = this.currentSection;
+                const index = this.currentIndex;
+                const sentenceArray = this.sentences[section];
+                
+                // Si on a fini toutes les phrases
+                if (index >= sentenceArray.length) {
+                    this.stop();
+                    return;
+                }
+
+                const textToSpeak = sentenceArray[index];
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                this.currentUtterance = utterance; // Maintient la référence mémoire
+                
+                // Configuration de la langue et de la voix optimale
+                utterance.lang = 'fr-CA'; 
+                
+                // On met à jour la voix juste avant de parler au cas où elle aurait fini de charger
+                this.loadVoices();
+                if (this.bestVoice) {
+                    utterance.voice = this.bestVoice;
+                }
+                
+                // Vitesse optimisée pour un rendu fluide et naturel
+                utterance.rate = this.speed;
+                // Intonation douce et légèrement plus grave pour faire plus professionnel
+                utterance.pitch = 0.95; 
+
+                utterance.onstart = () => {
+                    this.highlight(section, index);
+                };
+
+                utterance.onend = () => {
+                    this.removeHighlight(section, index);
+                    this.currentIndex++;
+                    if (this.isPlaying && !this.isPaused) {
+                        this.speakNext();
+                    }
+                };
+                
+                utterance.onerror = (e) => {
+                    // Les erreurs 'interrupted' ou 'canceled' sont normales si on clique ailleurs ou fait pause
+                    if (e.error === 'interrupted' || e.error === 'canceled') {
+                        return;
+                    }
+                    console.error("Détail de l'erreur TTS :", e.error || e);
+                    this.removeHighlight(section, index);
+                };
+
+                this.synth.speak(utterance);
+            }
+
+            pause() {
+                if (this.isPlaying && !this.isPaused) {
+                    this.synth.pause();
+                    this.isPaused = true;
+                }
+            }
+
+            stop() {
+                this.synth.cancel(); 
+                this.isPlaying = false;
+                this.isPaused = false;
+                
+                if (this.currentSection) {
+                    const spans = document.querySelectorAll(`#texte-${this.currentSection} .sentence`);
+                    spans.forEach(span => span.classList.remove('active'));
+                }
+            }
+
+            // Interface Visuelle : Surligner
+            highlight(section, index) {
+                document.querySelectorAll(`#texte-${section} .sentence`).forEach(s => s.classList.remove('active'));
+                const span = document.getElementById(`sentence-${section}-${index}`);
+                if (span) span.classList.add('active');
+            }
+
+            removeHighlight(section, index) {
+                const span = document.getElementById(`sentence-${section}-${index}`);
+                if (span) span.classList.remove('active');
+            }
+        }
+
+        // Initialisation globale
+        const ttsManager = new TTSManager();
+
+        window.onload = () => {
+            // Initialiser le texte et le système audio
+            ttsManager.initText('cochons', sourceTexts.cochons);
+            ttsManager.initText('piper', sourceTexts.piper);
+            
+            // Activer SortableJS (Drag & Drop tactile et souris)
+            new Sortable(document.getElementById('sortable-cochons'), {
+                animation: 150,
+                ghostClass: 'opacity-50'
+            });
+            
+            new Sortable(document.getElementById('sortable-piper'), {
+                animation: 150,
+                ghostClass: 'opacity-50'
+            });
+        };
+
+
+        // ==========================================
+        // 4. VÉRIFICATION DE LA LIGNE DU TEMPS
+        // ==========================================
+        function verifierTimeline(listId, correctOrderArray) {
+            const listItems = document.querySelectorAll(`#${listId} li`);
+            let isPerfect = true;
+            
+            listItems.forEach((item, index) => {
+                const userChoiceId = item.getAttribute('data-id');
+                const correctAnswerId = correctOrderArray[index];
+                
+                // Retirer les classes précédentes
+                item.classList.remove('border-gray-200', 'border-green-500', 'bg-green-50', 'border-red-500', 'bg-red-50');
+                
+                if (userChoiceId === correctAnswerId) {
+                    // Bonne position
+                    item.classList.add('border-green-500', 'bg-green-50', 'border-2');
+                } else {
+                    // Mauvaise position
+                    item.classList.add('border-red-500', 'bg-red-50', 'border-2');
+                    isPerfect = false;
+                }
+            });
+
+            if (isPerfect) {
+                showModal("Bravo l'expert !", "Tu as parfaitement replacé les événements dans l'ordre ! Le rappel n'a plus de secret pour toi.", "🌟");
+            } else {
+                showModal("Presque...", "Certains événements ne sont pas encore à la bonne place (regarde ceux en rouge). Essaie de nouveau !", "🧐");
+            }
+        }
+
+        // Gestion de la modale de feedback
+        function showModal(title, text, icon) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-text').textContent = text;
+            document.getElementById('modal-icon').textContent = icon;
+            document.getElementById('feedback-modal').classList.add('show');
+        }
+
+        function closeModal() {
+            document.getElementById('feedback-modal').classList.remove('show');
+        }
+
+    </script>
+</body>
+</html>
